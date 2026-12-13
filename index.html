@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zestyness Leaderboard</title>
+  <script>
+    (function () {
+      const host = ["fonts", "googleapis", "com"].join(".");
+      const l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = "https://" + host + "/css2?family=Fredoka:wght@600;700&family=Space+Mono:wght@400;700&display=swap";
+      document.head.appendChild(l);
+    })();
+  </script>
+  <style>
+    :root {
+      --lime: #c4f24b; --ryan: #5698f5; --eyelashes: #b898f7;
+      --moonbeef: #f26338; --colone: #f29bc4; --eva: #5cccf5; --carminnow: #f2b44b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(180deg, #26252a 0%, #282136 50%, #361d40 100%);
+      color: #fff; font-family: 'Space Mono', monospace;
+      display: flex; justify-content: center; padding: 40px 16px 80px;
+    }
+    .container { width: 100%; max-width: 840px; display: flex; flex-direction: column; align-items: center; }
+    .header { text-align: center; margin-bottom: 26px; width: 100%; }
+    .title-svg { width: 100%; max-width: 640px; height: auto; overflow: visible; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.4)); }
+    .subtitle { margin-top: 6px; font-size: 0.96rem; color: #dcd7e6; display: inline-flex; align-items: center; gap: 8px; }
+    .status-bar {
+      margin-top: 10px; font-size: 0.78rem; color: #b5adc4;
+      display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    }
+    .status-pill {
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+      padding: 4px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    /* Claim Profile / Daily Check-In Panel */
+    .action-panel {
+      width: 100%; background: rgba(32, 27, 46, 0.92);
+      border: 2.5px solid var(--panel-accent, var(--lime)); border-radius: 22px;
+      padding: 20px 24px; margin-bottom: 26px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    }
+    .panel-title { font-family: 'Fredoka', sans-serif; font-size: 1.35rem; color: var(--panel-accent, var(--lime)); margin-bottom: 6px; }
+    .panel-sub { font-size: 0.84rem; color: #cdc7d9; margin-bottom: 14px; }
+
+    .claim-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px;
+    }
+    .claim-card {
+      background: rgba(255,255,255,0.06); border: 2px solid var(--c-accent);
+      border-radius: 14px; padding: 10px 8px; color: #fff; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      font-family: 'Fredoka', sans-serif; font-size: 0.9rem; transition: 0.18s;
+    }
+    .claim-card:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--c-accent) 22%, transparent);
+      transform: translateY(-2px);
+    }
+    .claim-card:disabled { opacity: 0.42; cursor: not-allowed; }
+    .claim-mini-avatar { width: 42px; height: 42px; }
+    .claim-mini-avatar svg { width: 100%; height: 100%; display: block; }
+    .claim-state { font-family: 'Space Mono', monospace; font-size: 0.68rem; color: #bdb6cc; }
+
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .input-box {
+      flex: 1; min-width: 200px; background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(255,255,255,0.16); border-radius: 12px;
+      padding: 10px 14px; color: #fff; font-family: inherit; font-size: 0.88rem; outline: none;
+    }
+    .input-box:focus { border-color: var(--panel-accent, var(--lime)); }
+    .primary-btn {
+      background: var(--panel-accent, var(--lime)); border: none; color: #16141f;
+      font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 0.95rem;
+      padding: 10px 20px; border-radius: 12px; cursor: pointer; transition: 0.18s;
+    }
+    .primary-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+    .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .verdict-banner {
+      margin-top: 12px; padding: 11px 14px; border-radius: 12px; font-size: 0.84rem; display: none;
+    }
+    .verdict-banner.gain { display: block; background: rgba(74, 222, 128, 0.14); border: 1.5px solid #4ade80; color: #bbf7d0; }
+    .verdict-banner.loss { display: block; background: rgba(248, 113, 113, 0.15); border: 1.5px solid #f87171; color: #fecaca; }
+
+    /* Toolbar & Cards */
+    .toolbar { width: 100%; display: flex; justify-content: space-between; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .btn {
+      background: rgba(255,255,255,0.07); border: 2px solid rgba(255,255,255,0.16);
+      color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 0.86rem;
+      padding: 7px 14px; border-radius: 11px; cursor: pointer;
+    }
+    .btn:hover, .btn.active { background: var(--lime); border-color: var(--lime); color: #191f0d; }
+    .leaderboard { width: 100%; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      position: relative; display: grid; grid-template-columns: 58px 80px 1fr auto;
+      align-items: center; gap: 16px; background: rgba(28,24,38,0.84);
+      border: 3.5px solid var(--accent); border-radius: 22px; padding: 16px 24px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+    }
+    .card.champion {
+      padding: 24px 28px;
+      background: linear-gradient(95deg, rgba(196,242,75,0.12) 0%, rgba(28,24,38,0.88) 60%);
+    }
+    .champion-pill {
+      position: absolute; top: -14px; right: 24px; background: var(--lime); color: #1a210c;
+      font-weight: 700; font-size: 0.74rem; letter-spacing: 1.2px; padding: 4px 14px;
+      border-radius: 999px; text-transform: uppercase;
+    }
+    .you-tag {
+      display: inline-block; background: var(--accent); color: #14121d;
+      font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      vertical-align: middle; margin-left: 6px;
+    }
+    .rank { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 2.6rem; color: var(--accent); text-align: center; }
+    .avatar { width: 74px; height: 74px; display: flex; align-items: center; justify-content: center; }
+    .card.champion .avatar { width: 88px; height: 88px; }
+    .avatar svg { width: 100%; height: 100%; display: block; }
+    .name { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 1.95rem; letter-spacing: 1.4px; line-height: 1.1; }
+    .tagline { font-size: 0.86rem; color: #cdc7d9; margin-top: 3px; }
+    .daily-log {
+      margin-top: 6px; font-size: 0.76rem; color: #e8e3f2;
+      background: rgba(255,255,255,0.06); border-left: 3px solid var(--accent);
+      padding: 5px 9px; border-radius: 0 8px 8px 0;
+    }
+    .right-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .badges-top, .icon-cluster { display: flex; align-items: center; gap: 6px; }
+    .pts-badge {
+      font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 1.05rem;
+      color: var(--accent); background: rgba(255,255,255,0.06);
+      border: 1.5px solid var(--accent); padding: 4px 12px; border-radius: 12px;
+    }
+    @media (max-width: 640px) {
+      .card { grid-template-columns: 40px 54px 1fr auto; padding: 14px; gap: 10px; }
+      .rank { font-size: 1.9rem; } .avatar { width: 52px; height: 52px; }
+      .name { font-size: 1.35rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <svg class="title-svg" viewBox="0 0 700 155">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#d5ff59"/><stop offset="100%" stop-color="#ace62e"/>
+          </linearGradient>
+        </defs>
+        <text x="50%" y="98" text-anchor="middle" font-family="'Fredoka',sans-serif" font-weight="700" font-size="112" fill="#e87a4d" transform="translate(5,6)">Zestyness</text>
+        <text x="50%" y="98" text-anchor="middle" font-family="'Fredoka',sans-serif" font-weight="700" font-size="112" fill="url(#lg)">Zestyness</text>
+        <path d="M98,95 Q102,128 96,134 Q90,128 94,95Z M128,95 Q131,116 126,121 Q121,116 124,95Z M238,95 Q242,135 236,142 Q230,135 234,95Z M350,95 Q354,122 348,128 Q342,122 346,95Z M475,95 Q479,138 473,145 Q467,138 471,95Z M582,95 Q586,125 580,131 Q574,125 578,95Z M618,95 Q621,114 616,119 Q611,114 614,95Z" fill="#ace62e"/>
+      </svg>
+      <p class="subtitle">
+        <span>Who's the zestiest of them all?</span>
+        <svg width="20" height="16" viewBox="0 0 24 20"><path d="M2,11 Q12,22 22,11 L12,3Z" fill="#d9f970" stroke="#7aa81d" stroke-width="1.6"/></svg>
+      </p>
+      <div class="status-bar">
+        <span class="status-pill"><span class="dot"></span><span id="syncLabel">7 Profiles • 1 Device Each • Start at 1,000 pts</span></span>
+        <span class="status-pill" id="resetCountdown">⏳ Resets at 12:00 AM ET</span>
+      </div>
+    </header>
+
+    <section class="action-panel" id="actionPanel"></section>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" class="input-box" style="max-width:340px;" placeholder="Search contender..." />
+      <div style="display:flex; gap:8px;">
+        <button class="btn active" id="sortAsc">Highest Zest</button>
+        <button class="btn" id="sortDesc">Lowest Zest</button>
+        <button class="btn" onclick="syncBoard()">↻ Sync</button>
+      </div>
+    </div>
+
+    <section class="leaderboard" id="leaderboard"></section>
+  </main>
+
+  <script>
+    const ROOM_ID = "zestyness-7devices-et-v1";
+    const FEED_URL = "https://" + ["ntfy", "sh"].join(".") + "/" + ROOM_ID;
+
+    const CLAIM_KEY = "zest_claimed_profile_v1";
+    const DAILY_KEY = "zest_daily_date_et_v1";
+
+    const svgBox = (vb, inner, w, h) =>
+      `<svg ${w ? `width="${w}" height="${h}"` : ""} viewBox="${vb}">${inner}</svg>`;
+
+    const wedge = svgBox("0 0 24 20", `<path d="M2,11 Q12,22 22,11 L12,3Z" fill="#d4fc65" stroke="#6aa314" stroke-width="1.6"/>`, 21, 17);
+
+    const medalSVG = (n) => {
+      const m = { 1: ["#ffe066","#c99212","#6e4b00"], 2: ["#e2e8f0","#8b949e","#334155"], 3: ["#e08e45","#964f19","#4a2004"] }[n];
+      return m ? svgBox("0 0 30 36", `<polygon points="8,0 13,0 16,11 11,11" fill="#ef4444"/><polygon points="22,0 17,0 14,11 19,11" fill="#3b82f6"/><circle cx="15" cy="22" r="11" fill="${m[0]}" stroke="${m[1]}" stroke-width="2"/><text x="15" y="26.5" text-anchor="middle" font-family="'Fredoka',sans-serif" font-weight="700" font-size="13" fill="${m[2]}">${n}</text>`, 26, 32) : "";
+    };
+
+    const contenders = [
+      {
+        id: "lime", name: "LIME", tagline: "Pure, unfiltered zest", accent: "var(--lime)", order: 1,
+        points: 1000, claimed: false, log: "",
+        badges: wedge + wedge + wedge,
+        avatar: svgBox("0 0 100 100", `<circle cx="50" cy="50" r="44" fill="#689f38"/><circle cx="50" cy="50" r="39" fill="#e6f7c8"/><circle cx="50" cy="50" r="34" fill="#b4e635"/><g stroke="#f4fce3" stroke-width="3.5" stroke-linecap="round"><line x1="50" y1="15" x2="50" y2="85"/><line x1="15" y1="50" x2="85" y2="50"/><line x1="25" y1="25" x2="75" y2="75"/><line x1="75" y1="25" x2="25" y2="75"/></g><circle cx="50" cy="50" r="5" fill="#f4fce3"/><path d="M84,13 L87,21 L95,24 L87,27 L84,35 L81,27 L73,24 L81,21Z" fill="#fff59e"/>`)
+      },
+      {
+        id: "ryan", name: "RYAN", tagline: "Has seen the edge", accent: "var(--ryan)", order: 2,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 28 24", `<ellipse cx="14" cy="14" rx="12" ry="6" fill="#1d4ed8"/><ellipse cx="14" cy="12" rx="12" ry="5.5" fill="#e0f2fe" stroke="#93c5fd"/><ellipse cx="14" cy="11.5" rx="10" ry="4.2" fill="#2b7de9"/><path d="M8,10.5 Q11,9 13,10.5 Q12,12.5 9,12Z M15,10 Q18,9.5 19.5,11 Q17.5,13 15.5,12Z" fill="#57d163"/>`, 26, 22) +
+                svgBox("0 0 26 24", `<ellipse cx="13" cy="18" rx="10" ry="3.5" fill="#c9935b"/><ellipse cx="13" cy="14" rx="10" ry="3.5" fill="#dfa96e"/><ellipse cx="13" cy="10" rx="10" ry="3.5" fill="#f2bf85"/>`, 24, 22),
+        avatar: svgBox("0 0 100 100", `<path d="M10,60 A40,34 0 0,1 90,60" fill="rgba(186,230,253,0.08)" stroke="rgba(147,197,253,0.45)" stroke-width="2" stroke-dasharray="4 3"/><path d="M10,62 Q50,82 90,62 L85,68 Q50,88 15,68Z" fill="#5c4033"/><ellipse cx="50" cy="63" rx="40" ry="14" fill="#1e3a8a"/><ellipse cx="50" cy="60" rx="40" ry="13.5" fill="#e0f2fe" stroke="#bae6fd" stroke-width="2.5"/><ellipse cx="50" cy="59.5" rx="34.5" ry="11" fill="#2b7de9"/><path d="M27,57 Q36,53 43,57 Q41,62 31,61Z M47,54 Q54,52 57,56 Q52,58 47,56Z M55,60 Q66,57 73,61 Q67,65 56,63Z" fill="#57d163"/><ellipse cx="50" cy="59.5" rx="4" ry="1.6" fill="#fff"/><circle cx="68" cy="33" r="6.5" fill="#facc15"/><circle cx="68" cy="33" r="10" fill="rgba(250,204,21,0.25)"/>`)
+      },
+      {
+        id: "eyelashes", name: "EYELASHES", tagline: "Batting for the podium", accent: "var(--eyelashes)", order: 3,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 28 20", `<path d="M2,10 Q14,0 26,10 Q14,20 2,10Z" fill="#fff"/><circle cx="14" cy="10" r="5" fill="#5e4385"/><circle cx="14" cy="10" r="2.2" fill="#181224"/>`, 24, 18) +
+                svgBox("0 0 24 24", `<path d="M12,2 L14.5,9.5 L22,12 L14.5,14.5 L12,22 L9.5,14.5 L2,12 L9.5,9.5Z" fill="#ffd43b"/>`, 20, 20),
+        avatar: svgBox("0 0 100 100", `<g stroke="#110d1a" stroke-width="3.8" stroke-linecap="round"><line x1="25" y1="45" x2="15" y2="30"/><line x1="36" y1="39" x2="30" y2="21"/><line x1="50" y1="37" x2="50" y2="18"/><line x1="64" y1="39" x2="70" y2="21"/><line x1="75" y1="45" x2="85" y2="30"/></g><path d="M14,55 Q50,24 86,55 Q50,82 14,55Z" fill="#f3ecff"/><circle cx="50" cy="53" r="15" fill="#8b5cf6"/><circle cx="50" cy="53" r="7" fill="#181029"/><circle cx="55" cy="48" r="3" fill="#fff"/>`)
+      },
+      {
+        id: "moonbeef", name: "MOONBEEF", tagline: "Cosmically marbled", accent: "var(--moonbeef)", order: 4,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 24 24", `<path d="M15,3 A9,9 0 1,0 21,16 A7,7 0 1,1 15,3Z" fill="#ffd43b"/>`, 20, 20) +
+                svgBox("0 0 28 20", `<path d="M4,8 Q10,2 22,5 Q26,10 21,16 Q10,18 4,13Z" fill="#d94136" stroke="#f7b2ad" stroke-width="1.5"/>`, 24, 18),
+        avatar: svgBox("0 0 100 100", `<defs><clipPath id="mc"><path d="M62,14 A38,38 0 1,0 84,74 A30,30 0 1,1 62,14Z"/></clipPath></defs><g clip-path="url(#mc)"><rect x="10" y="10" width="80" height="80" fill="#c93829"/><path d="M18,35 Q35,42 30,58 T48,78 M25,22 Q42,28 38,44" stroke="#f5b8a8" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="32" cy="66" r="3" fill="#f5b8a8"/></g><path d="M62,14 A38,38 0 1,0 84,74 A30,30 0 1,1 62,14Z" fill="none" stroke="#f5b8a8" stroke-width="2.5"/><circle cx="72" cy="24" r="1.8" fill="#fff"/><circle cx="84" cy="44" r="1.5" fill="#fff"/>`)
+      },
+      {
+        id: "colone", name: "COLONE", tagline: "Squeaky clean zest", accent: "var(--colone)", order: 5,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 28 20", `<rect x="2" y="5" width="22" height="12" rx="6" transform="rotate(-15 13 11)" fill="#58d68d"/>`, 24, 18) +
+                svgBox("0 0 24 22", `<circle cx="7" cy="14" r="4.5" fill="rgba(165,225,255,0.4)" stroke="#9be0ff" stroke-width="1.5"/><circle cx="16" cy="8" r="5.5" fill="rgba(165,225,255,0.4)" stroke="#9be0ff" stroke-width="1.5"/>`, 22, 20),
+        avatar: svgBox("0 0 100 100", `<circle cx="38" cy="28" r="8" fill="rgba(173,216,230,0.45)" stroke="#b8e4f9" stroke-width="2"/><circle cx="64" cy="24" r="12" fill="rgba(173,216,230,0.45)" stroke="#b8e4f9" stroke-width="2"/><circle cx="81" cy="16" r="3.5" fill="rgba(173,216,230,0.5)" stroke="#b8e4f9" stroke-width="1.5"/><rect x="16" y="45" width="68" height="36" rx="14" fill="#e07aa8"/><rect x="16" y="42" width="68" height="33" rx="14" fill="#f7b2d1"/><text x="50" y="62" text-anchor="middle" font-family="'Fredoka',sans-serif" font-weight="700" font-size="11.5" fill="#b34778" letter-spacing="0.8">COLONE</text>`)
+      },
+      {
+        id: "eva", name: "EVA", tagline: "Caught it on camera", accent: "var(--eva)", order: 6,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 18 24", `<rect x="2" y="2" width="14" height="20" rx="3" fill="#465266" stroke="#9aa8bd" stroke-width="1.2"/><rect x="4.5" y="5" width="9" height="12" fill="#1c222d"/>`, 16, 22) +
+                svgBox("0 0 26 22", `<rect x="2" y="6" width="22" height="14" rx="3" fill="#8e99ab"/><rect x="7" y="3" width="8" height="3" rx="1" fill="#677285"/><circle cx="13" cy="13" r="4.5" fill="#232933" stroke="#d0d8e6" stroke-width="1.5"/>`, 24, 20),
+        avatar: svgBox("0 0 100 100", `<rect x="24" y="14" width="44" height="74" rx="9" fill="#3a3f4d" stroke="#5a6275" stroke-width="2"/><rect x="28" y="18" width="36" height="66" rx="6" fill="#222630"/><rect x="31" y="21" width="17" height="22" rx="4" fill="#151820"/><circle cx="37" cy="27" r="3" fill="#3b82f6" stroke="#93c5fd"/><circle cx="37" cy="36" r="3" fill="#ec4899" stroke="#f9a8d4"/><circle cx="44" cy="31.5" r="2" fill="#fef08a"/><g stroke="#fde047" stroke-width="3" stroke-linecap="round"><line x1="74" y1="26" x2="84" y2="21"/><line x1="76" y1="34" x2="87" y2="34"/><line x1="74" y1="40" x2="84" y2="47"/></g>`)
+      },
+      {
+        id: "carminnow", name: "CARMINNOW", tagline: "Small fish, big splash", accent: "var(--carminnow)", order: 7,
+        points: 1000, claimed: false, log: "",
+        badges: svgBox("0 0 28 20", `<path d="M4,10 Q14,2 22,10 Q14,18 4,10Z" fill="#55ccf2"/><polygon points="21,10 27,5 27,15" fill="#38a3d1"/><circle cx="9" cy="9" r="1.4" fill="#102533"/>`, 26, 18),
+        avatar: svgBox("0 0 100 100", `<circle cx="22" cy="34" r="3" fill="none" stroke="#7dd3fc" stroke-width="1.5"/><circle cx="15" cy="43" r="2" fill="none" stroke="#7dd3fc" stroke-width="1.5"/><polygon points="72,56 88,44 84,56 88,68" fill="#f97316"/><polygon points="44,44 54,34 58,45" fill="#fb923c"/><path d="M16,56 Q44,36 74,56 Q44,74 16,56Z" fill="#fdba74"/><path d="M16,56 Q44,44 74,56 Q44,58 16,56Z" fill="#fb923c"/><circle cx="28" cy="53" r="3" fill="#1e293b"/><circle cx="27" cy="52" r="1" fill="#fff"/>`)
+      }
+    ];
+
+    let ascending = true;
+    let myProfileId = localStorage.getItem(CLAIM_KEY) || null;
+
+    function getTodayET() {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/New_York",
+        year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(new Date());
+    }
+
+    function updateETCountdown() {
+      const now = new Date();
+      const etNow = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+      const nextMidnight = new Date(etNow);
+      nextMidnight.setHours(24, 0, 0, 0);
+      const diff = nextMidnight - etNow;
+      const hrs = Math.floor(diff / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      document.getElementById("resetCountdown").textContent =
+        `⏳ Daily Zest resets in ${hrs}h ${mins}m (12:00 AM ET)`;
+    }
+
+    function hasSubmittedTodayET() {
+      return localStorage.getItem(DAILY_KEY) === getTodayET();
+    }
+
+    function evaluateDailyDeed(text) {
+      const lower = text.toLowerCase();
+      const zestySignals = [
+        "wink", "pose", "sunglasses", "strut", "dramatic", "lemon", "lime", "citrus", "sparkle",
+        "slay", "flirt", "hair", "flip", "dance", "iconic", "sass", "bold", "edge", "flat",
+        "pancake", "splash", "camera", "flash", "marbled", "clean", "zest", "spicy", "fierce",
+        "outfit", "fit", "compliment", "win", "won", "cooked", "ate", "serve", "served", "!"
+      ];
+      const unzestySignals = [
+        "nothing", "slept", "sleep", "nap", "bored", "boring", "sat", "normal", "bland",
+        "basic", "plain", "stayed home", "didnt do", "didn't do", "forgot", "homework",
+        "stubbed", "tripped", "dropped", "spilled", "lost", "crying", "cried", "tired", "meh"
+      ];
+
+      let score = 0;
+      zestySignals.forEach(w => { if (lower.includes(w)) score += 15; });
+      unzestySignals.forEach(w => { if (lower.includes(w)) score -= 20; });
+
+      if (score === 0) {
+        score = text.length >= 24 ? 20 : -15;
+      }
+      return Math.max(-75, Math.min(75, score));
+    }
+    function renderActionPanel() {
+      const panel = document.getElementById("actionPanel");
+      const me = contenders.find(c => c.id === myProfileId);
+
+      if (!me) {
+        panel.style.setProperty("--panel-accent", "var(--lime)");
+        panel.innerHTML = `
+          <div class="panel-title">Claim Your Profile (1 Device Per Contender)</div>
+          <p class="panel-sub">Select who you are below to lock this device to your profile. All 7 start at <strong>1,000 pts</strong>.</p>
+          <div class="claim-grid">
+            ${contenders.map(c => `
+              <button class="claim-card" style="--c-accent:${c.accent}" onclick="claimProfile('${c.id}')" ${c.claimed ? "disabled" : ""}>
+                <div class="claim-mini-avatar">${c.avatar}</div>
+                <span>${c.name}</span>
+                <span class="claim-state">${c.claimed ? "🔒 Taken" : "Tap to Claim"}</span>
+              </button>
+            `).join("")}
+          </div>
+        `;
+      } else {
+        panel.style.setProperty("--panel-accent", me.accent);
+        const doneToday = hasSubmittedTodayET();
+        panel.innerHTML = `
+          <div class="panel-title">Playing as ${me.name} — Daily Zest Check-In</div>
+          <p class="panel-sub">${doneToday
+            ? "You already logged today's deed! Next check-in unlocks at 12:00 AM ET."
+            : "Say 1 thing you did today. The Zest Judge will add or deduct Zest points!"}</p>
+          <div class="form-row">
+            <input type="text" id="dailyInput" class="input-box" placeholder="e.g. Wore sunglasses indoors and ordered extra lime..." ${doneToday ? "disabled" : ""} />
+            <button class="primary-btn" onclick="submitDailyDeed()" ${doneToday ? "disabled" : ""}>
+              ${doneToday ? "✓ Logged Today" : "Submit Today's Thing"}
+            </button>
+          </div>
+          <div class="verdict-banner" id="verdictBanner"></div>
+        `;
+      }
+    }
+
+    async function pushProfileUpdate(profile) {
+      try {
+        await fetch(FEED_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            id: profile.id,
+            points: profile.points,
+            claimed: profile.claimed,
+            log: profile.log
+          })
+        });
+      } catch (e) {}
+    }
+
+    async function claimProfile(id) {
+      if (myProfileId) return;
+      const target = contenders.find(c => c.id === id);
+      if (!target || target.claimed) return;
+
+      myProfileId = id;
+      target.claimed = true;
+      localStorage.setItem(CLAIM_KEY, id);
+
+      renderActionPanel();
+      renderLeaderboard();
+      await pushProfileUpdate(target);
+    }
+
+    async function submitDailyDeed() {
+      const me = contenders.find(c => c.id === myProfileId);
+      if (!me || hasSubmittedTodayET()) return;
+
+      const text = document.getElementById("dailyInput").value.trim();
+      if (text.length < 4) {
+        alert("Tell us at least one short thing you did today!");
+        return;
+      }
+
+      const delta = evaluateDailyDeed(text);
+      const sign = delta >= 0 ? "+" : "";
+      me.points = Math.max(0, me.points + delta);
+      me.claimed = true;
+      me.log = `Today (${getTodayET()}): "${text}" (${sign}${delta} pts)`;
+
+      localStorage.setItem(DAILY_KEY, getTodayET());
+
+      renderActionPanel();
+      const banner = document.getElementById("verdictBanner");
+      if (banner) {
+        banner.className = "verdict-banner " + (delta >= 0 ? "gain" : "loss");
+        banner.innerHTML = delta >= 0
+          ? `<strong>✅ ZESTY (${sign}${delta} PTS)!</strong> ${me.name} now has <strong>${me.points.toLocaleString()} PTS</strong>.`
+          : `<strong>❌ NOT ZESTY (${delta} PTS)!</strong> ${me.name} dropped to <strong>${me.points.toLocaleString()} PTS</strong>.`;
+      }
+
+      renderLeaderboard();
+      await pushProfileUpdate(me);
+    }
+
+    async function syncBoard() {
+      try {
+        const res = await fetch(`${FEED_URL}/json?poll=1&since=30d`);
+        if (res.ok) {
+          const raw = await res.text();
+          raw.trim().split("\n").filter(Boolean).forEach(line => {
+            try {
+              const evt = JSON.parse(line);
+              if (evt.message) {
+                const data = JSON.parse(evt.message);
+                const c = contenders.find(item => item.id === data.id);
+                if (c) {
+                  if (typeof data.points === "number") c.points = data.points;
+                  if (typeof data.claimed === "boolean") c.claimed = data.claimed;
+                  if (typeof data.log === "string") c.log = data.log;
+                }
+              }
+            } catch (e) {}
+          });
+        }
+      } catch (e) {}
+
+      if (myProfileId) {
+        const me = contenders.find(c => c.id === myProfileId);
+        if (me) me.claimed = true;
+      }
+
+      renderActionPanel();
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const ranked = [...contenders]
+        .sort((a, b) => (b.points - a.points) || (a.order - b.order))
+        .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+      let list = ranked.filter(c => c.name.toLowerCase().includes(q) || c.tagline.toLowerCase().includes(q));
+      if (!ascending) list.reverse();
+
+      document.getElementById("leaderboard").innerHTML = list.map(c => {
+        const champ = c.rank === 1;
+        const isMe = myProfileId === c.id;
+        return `
+          <article class="card ${champ ? "champion" : ""}" style="--accent:${c.accent}">
+            ${champ ? `<div class="champion-pill">Zest Champion</div>` : ""}
+            <div class="rank">${c.rank}</div>
+            <div class="avatar">${c.avatar}</div>
+            <div class="info">
+              <h2 class="name">${c.name}${isMe ? `<span class="you-tag">YOU</span>` : ""}</h2>
+              <p class="tagline">${c.tagline}</p>
+              ${c.log ? `<div class="daily-log">${c.log}</div>` : ""}
+            </div>
+            <div class="right-col">
+              <div class="badges-top">${medalSVG(c.rank)}<div class="icon-cluster">${c.badges}</div></div>
+              <div class="pts-badge">${c.points.toLocaleString()} PTS</div>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    document.getElementById("searchInput").addEventListener("input", renderLeaderboard);
+    document.getElementById("sortAsc").addEventListener("click", (e) => {
+      ascending = true; e.target.classList.add("active");
+      document.getElementById("sortDesc").classList.remove("active"); renderLeaderboard();
+    });
+    document.getElementById("sortDesc").addEventListener("click", (e) => {
+      ascending = false; e.target.classList.add("active");
+      document.getElementById("sortAsc").classList.remove("active"); renderLeaderboard();
+    });
+
+    updateETCountdown();
+    setInterval(updateETCountdown, 30000);
+    renderActionPanel();
+    renderLeaderboard();
+    syncBoard();
+  </script>
+</body>
+</html>
