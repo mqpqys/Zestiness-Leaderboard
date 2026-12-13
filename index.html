@@ -64,6 +64,8 @@
       width: 8px; height: 8px; border-radius: 50%; background: #4ade80;
       box-shadow: 0 0 8px #4ade80; animation: pulseDot 1.8s infinite;
     }
+    .dot.syncing { background: #facc15; box-shadow: 0 0 8px #facc15; }
+    .dot.error { background: #f87171; box-shadow: 0 0 8px #f87171; }
     @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.65; } }
     .action-panel {
       width: 100%; background: rgba(32, 27, 46, 0.92); backdrop-filter: blur(8px);
@@ -107,9 +109,7 @@
     .primary-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); filter: brightness(1.08); }
     .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .verdict-banner {
-      margin-top: 12px; padding: 11px 14px; border-radius: 12px; font-size: 0.84rem; display: none;
-    }
+    .verdict-banner { margin-top: 12px; padding: 11px 14px; border-radius: 12px; font-size: 0.84rem; display: none; }
     .verdict-banner.gain { display: block; background: rgba(74, 222, 128, 0.14); border: 1.5px solid #4ade80; color: #bbf7d0; }
     .verdict-banner.loss { display: block; background: rgba(248, 113, 113, 0.15); border: 1.5px solid #f87171; color: #fecaca; }
 
@@ -122,7 +122,6 @@
     .btn:hover, .btn.active { background: var(--lime); border-color: var(--lime); color: #191f0d; }
     .leaderboard { width: 100%; display: flex; flex-direction: column; gap: 18px; }
 
-    /* Interactive Card Hover & Entrance */
     .card {
       position: relative; display: grid; grid-template-columns: 58px 80px 1fr auto;
       align-items: center; gap: 16px; background: rgba(28,24,38,0.86);
@@ -237,7 +236,7 @@
         <svg width="20" height="16" viewBox="0 0 24 20"><path d="M2,11 Q12,22 22,11 L12,3Z" fill="#d9f970" stroke="#7aa81d" stroke-width="1.6"/></svg>
       </p>
       <div class="status-bar">
-        <span class="status-pill"><span class="dot"></span><span id="syncLabel">7 Profiles • 1 Device Each • Start at 1,000 pts</span></span>
+        <span class="status-pill"><span class="dot" id="syncDot"></span><span id="syncLabel">Connecting live sync...</span></span>
         <span class="status-pill" id="resetCountdown">⏳ Resets at 12:00 AM ET</span>
       </div>
     </header>
@@ -249,7 +248,7 @@
       <div style="display:flex; gap:8px;">
         <button class="btn active" id="sortAsc">Highest Zest</button>
         <button class="btn" id="sortDesc">Lowest Zest</button>
-        <button class="btn" onclick="syncBoard()">↻ Sync</button>
+        <button class="btn" onclick="syncBoard(true)">↻ Sync</button>
       </div>
     </div>
 
@@ -257,11 +256,11 @@
   </main>
 
   <script>
-      const BUCKET_ID = "8g7H9kL2pQ4wX9zR1mN5vB-reset2";
-    const STORE_URL = "https://" + ["kvdb", "io"].join(".") + "/" + BUCKET_ID + "/board";
-    
-    const CLAIM_KEY = "zest_claimed_profile_v1";
-    const DAILY_KEY = "zest_daily_date_et_v1";
+    const BUCKET_ID = "zest7pFreshStart2026v99";
+    const STORE_URL = "https://" + ["kvdb", "io"].join(".") + "/" + BUCKET_ID + "/state";
+
+    const CLAIM_KEY = "zest_claimed_" + BUCKET_ID;
+    const DAILY_KEY = "zest_daily_" + BUCKET_ID;
 
     (function initParticles() {
       const box = document.getElementById("bgParticles");
@@ -291,54 +290,56 @@
     const contenders = [
       {
         id: "lime", name: "LIME", tagline: "Pure, unfiltered zest", accent: "var(--lime)", order: 1,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: wedge + wedge + wedge,
         avatar: svgBox("0 0 100 100", `<g class="anim-spin-slow"><circle cx="50" cy="50" r="44" fill="#689f38"/><circle cx="50" cy="50" r="39" fill="#e6f7c8"/><circle cx="50" cy="50" r="34" fill="#b4e635"/><g stroke="#f4fce3" stroke-width="3.5" stroke-linecap="round"><line x1="50" y1="15" x2="50" y2="85"/><line x1="15" y1="50" x2="85" y2="50"/><line x1="25" y1="25" x2="75" y2="75"/><line x1="75" y1="25" x2="25" y2="75"/></g><circle cx="50" cy="50" r="5" fill="#f4fce3"/></g><path d="M84,13 L87,21 L95,24 L87,27 L84,35 L81,27 L73,24 L81,21Z" fill="#fff59e"/>`)
       },
       {
         id: "ryan", name: "RYAN", tagline: "Has seen the edge", accent: "var(--ryan)", order: 2,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 28 24", `<ellipse cx="14" cy="14" rx="12" ry="6" fill="#1d4ed8"/><ellipse cx="14" cy="12" rx="12" ry="5.5" fill="#e0f2fe" stroke="#93c5fd"/><ellipse cx="14" cy="11.5" rx="10" ry="4.2" fill="#2b7de9"/><path d="M8,10.5 Q11,9 13,10.5 Q12,12.5 9,12Z M15,10 Q18,9.5 19.5,11 Q17.5,13 15.5,12Z" fill="#57d163"/>`, 26, 22) +
                 svgBox("0 0 26 24", `<ellipse cx="13" cy="18" rx="10" ry="3.5" fill="#c9935b"/><ellipse cx="13" cy="14" rx="10" ry="3.5" fill="#dfa96e"/><ellipse cx="13" cy="10" rx="10" ry="3.5" fill="#f2bf85"/>`, 24, 22),
         avatar: svgBox("0 0 100 100", `<path d="M10,60 A40,34 0 0,1 90,60" fill="rgba(186,230,253,0.08)" stroke="rgba(147,197,253,0.45)" stroke-width="2" stroke-dasharray="4 3"/><path d="M10,62 Q50,82 90,62 L85,68 Q50,88 15,68Z" fill="#5c4033"/><ellipse cx="50" cy="63" rx="40" ry="14" fill="#1e3a8a"/><ellipse cx="50" cy="60" rx="40" ry="13.5" fill="#e0f2fe" stroke="#bae6fd" stroke-width="2.5"/><ellipse cx="50" cy="59.5" rx="34.5" ry="11" fill="#2b7de9"/><path d="M27,57 Q36,53 43,57 Q41,62 31,61Z M47,54 Q54,52 57,56 Q52,58 47,56Z M55,60 Q66,57 73,61 Q67,65 56,63Z" fill="#57d163"/><ellipse cx="50" cy="59.5" rx="4" ry="1.6" fill="#fff"/><g class="anim-orbit"><circle cx="66" cy="33" r="6.5" fill="#facc15"/><circle cx="66" cy="33" r="10" fill="rgba(250,204,21,0.25)"/></g>`)
       },
       {
         id: "eyelashes", name: "EYELASHES", tagline: "Batting for the podium", accent: "var(--eyelashes)", order: 3,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 28 20", `<path d="M2,10 Q14,0 26,10 Q14,20 2,10Z" fill="#fff"/><circle cx="14" cy="10" r="5" fill="#5e4385"/><circle cx="14" cy="10" r="2.2" fill="#181224"/>`, 24, 18) +
                 svgBox("0 0 24 24", `<path d="M12,2 L14.5,9.5 L22,12 L14.5,14.5 L12,22 L9.5,14.5 L2,12 L9.5,9.5Z" fill="#ffd43b"/>`, 20, 20),
         avatar: svgBox("0 0 100 100", `<g class="anim-blink"><g stroke="#110d1a" stroke-width="3.8" stroke-linecap="round"><line x1="25" y1="45" x2="15" y2="30"/><line x1="36" y1="39" x2="30" y2="21"/><line x1="50" y1="37" x2="50" y2="18"/><line x1="64" y1="39" x2="70" y2="21"/><line x1="75" y1="45" x2="85" y2="30"/></g><path d="M14,55 Q50,24 86,55 Q50,82 14,55Z" fill="#f3ecff"/><circle cx="50" cy="53" r="15" fill="#8b5cf6"/><circle cx="50" cy="53" r="7" fill="#181029"/><circle cx="55" cy="48" r="3" fill="#fff"/></g>`)
       },
       {
         id: "moonbeef", name: "MOONBEEF", tagline: "Cosmically marbled", accent: "var(--moonbeef)", order: 4,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 24 24", `<path d="M15,3 A9,9 0 1,0 21,16 A7,7 0 1,1 15,3Z" fill="#ffd43b"/>`, 20, 20) +
                 svgBox("0 0 28 20", `<path d="M4,8 Q10,2 22,5 Q26,10 21,16 Q10,18 4,13Z" fill="#d94136" stroke="#f7b2ad" stroke-width="1.5"/>`, 24, 18),
         avatar: svgBox("0 0 100 100", `<g class="anim-float"><defs><clipPath id="mc"><path d="M62,14 A38,38 0 1,0 84,74 A30,30 0 1,1 62,14Z"/></clipPath></defs><g clip-path="url(#mc)"><rect x="10" y="10" width="80" height="80" fill="#c93829"/><path d="M18,35 Q35,42 30,58 T48,78 M25,22 Q42,28 38,44" stroke="#f5b8a8" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="32" cy="66" r="3" fill="#f5b8a8"/></g><path d="M62,14 A38,38 0 1,0 84,74 A30,30 0 1,1 62,14Z" fill="none" stroke="#f5b8a8" stroke-width="2.5"/><circle cx="72" cy="24" r="1.8" fill="#fff"/><circle cx="84" cy="44" r="1.5" fill="#fff"/></g>`)
       },
       {
         id: "colone", name: "COLONE", tagline: "Squeaky clean zest", accent: "var(--colone)", order: 5,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 28 20", `<rect x="2" y="5" width="22" height="12" rx="6" transform="rotate(-15 13 11)" fill="#58d68d"/>`, 24, 18) +
                 svgBox("0 0 24 22", `<circle cx="7" cy="14" r="4.5" fill="rgba(165,225,255,0.4)" stroke="#9be0ff" stroke-width="1.5"/><circle cx="16" cy="8" r="5.5" fill="rgba(165,225,255,0.4)" stroke="#9be0ff" stroke-width="1.5"/>`, 22, 20),
         avatar: svgBox("0 0 100 100", `<g class="anim-bubble"><circle cx="38" cy="28" r="8" fill="rgba(173,216,230,0.45)" stroke="#b8e4f9" stroke-width="2"/><circle cx="64" cy="24" r="12" fill="rgba(173,216,230,0.45)" stroke="#b8e4f9" stroke-width="2"/><circle cx="81" cy="16" r="3.5" fill="rgba(173,216,230,0.5)" stroke="#b8e4f9" stroke-width="1.5"/></g><rect x="16" y="45" width="68" height="36" rx="14" fill="#e07aa8"/><rect x="16" y="42" width="68" height="33" rx="14" fill="#f7b2d1"/><text x="50" y="62" text-anchor="middle" font-family="'Fredoka',sans-serif" font-weight="700" font-size="11.5" fill="#b34778" letter-spacing="0.8">COLONE</text>`)
       },
       {
         id: "eva", name: "EVA", tagline: "Caught it on camera", accent: "var(--eva)", order: 6,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 18 24", `<rect x="2" y="2" width="14" height="20" rx="3" fill="#465266" stroke="#9aa8bd" stroke-width="1.2"/><rect x="4.5" y="5" width="9" height="12" fill="#1c222d"/>`, 16, 22) +
                 svgBox("0 0 26 22", `<rect x="2" y="6" width="22" height="14" rx="3" fill="#8e99ab"/><rect x="7" y="3" width="8" height="3" rx="1" fill="#677285"/><circle cx="13" cy="13" r="4.5" fill="#232933" stroke="#d0d8e6" stroke-width="1.5"/>`, 24, 20),
         avatar: svgBox("0 0 100 100", `<rect x="24" y="14" width="44" height="74" rx="9" fill="#3a3f4d" stroke="#5a6275" stroke-width="2"/><rect x="28" y="18" width="36" height="66" rx="6" fill="#222630"/><rect x="31" y="21" width="17" height="22" rx="4" fill="#151820"/><circle cx="37" cy="27" r="3" fill="#3b82f6" stroke="#93c5fd"/><circle cx="37" cy="36" r="3" fill="#ec4899" stroke="#f9a8d4"/><circle cx="44" cy="31.5" r="2" fill="#fef08a"/><g class="anim-flash" stroke="#fde047" stroke-width="3" stroke-linecap="round"><line x1="74" y1="26" x2="84" y2="21"/><line x1="76" y1="34" x2="87" y2="34"/><line x1="74" y1="40" x2="84" y2="47"/></g>`)
       },
       {
         id: "carminnow", name: "CARMINNOW", tagline: "Small fish, big splash", accent: "var(--carminnow)", order: 7,
-        points: 1000, claimed: false, log: "",
+        points: 1000, claimed: false, log: "", updatedAt: 0,
         badges: svgBox("0 0 28 20", `<path d="M4,10 Q14,2 22,10 Q14,18 4,10Z" fill="#55ccf2"/><polygon points="21,10 27,5 27,15" fill="#38a3d1"/><circle cx="9" cy="9" r="1.4" fill="#102533"/>`, 26, 18),
         avatar: svgBox("0 0 100 100", `<g class="anim-swim"><circle cx="22" cy="34" r="3" fill="none" stroke="#7dd3fc" stroke-width="1.5"/><circle cx="15" cy="43" r="2" fill="none" stroke="#7dd3fc" stroke-width="1.5"/><polygon points="72,56 88,44 84,56 88,68" fill="#f97316"/><polygon points="44,44 54,34 58,45" fill="#fb923c"/><path d="M16,56 Q44,36 74,56 Q44,74 16,56Z" fill="#fdba74"/><path d="M16,56 Q44,44 74,56 Q44,58 16,56Z" fill="#fb923c"/><circle cx="28" cy="53" r="3" fill="#1e293b"/><circle cx="27" cy="52" r="1" fill="#fff"/></g>`)
       }
     ];
+
     let ascending = true;
     let myProfileId = localStorage.getItem(CLAIM_KEY) || null;
+    let firstLoad = true;
 
     function launchConfetti() {
       const emojis = ["🍋", "✨", "🔥", "🎉", "⭐"];
@@ -403,9 +404,17 @@
       }
       return Math.max(-75, Math.min(75, score));
     }
+    function setStatus(type, msg) {
+      const dot = document.getElementById("syncDot");
+      const lbl = document.getElementById("syncLabel");
+      dot.className = "dot" + (type ? " " + type : "");
+      lbl.textContent = msg;
+    }
+
     function renderActionPanel() {
       const panel = document.getElementById("actionPanel");
       const me = contenders.find(c => c.id === myProfileId);
+      const draft = document.getElementById("dailyInput")?.value || "";
 
       if (!me) {
         panel.style.setProperty("--panel-accent", "var(--lime)");
@@ -438,33 +447,49 @@
           </div>
           <div class="verdict-banner" id="verdictBanner"></div>
         `;
+        const box = document.getElementById("dailyInput");
+        if (box && draft && !doneToday) box.value = draft;
       }
     }
 
-       async function pushProfileUpdate() {
+    async function pushProfileUpdate() {
+      setStatus("syncing", "Saving to cloud...");
       const payload = contenders.map(c => ({
         id: c.id,
         points: c.points,
         claimed: c.claimed,
-        log: c.log
+        log: c.log,
+        updatedAt: c.updatedAt || 0
       }));
 
       try {
-        await fetch(STORE_URL, {
+        const res = await fetch(STORE_URL, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-      } catch (e) {}
+        if (res.ok) {
+          setStatus("", "Live Synced Across Devices");
+        } else {
+          setStatus("error", "Sync warning (HTTP " + res.status + ")");
+        }
+      } catch (e) {
+        setStatus("error", "Offline • Check internet connection");
+      }
     }
 
     async function claimProfile(id) {
       if (myProfileId) return;
+      await syncBoard(false);
       const target = contenders.find(c => c.id === id);
-      if (!target || target.claimed) return;
+      if (!target || target.claimed) {
+        alert("Someone else already claimed that profile on another device!");
+        renderActionPanel();
+        return;
+      }
 
       myProfileId = id;
       target.claimed = true;
+      target.updatedAt = Date.now();
       localStorage.setItem(CLAIM_KEY, id);
 
       launchConfetti();
@@ -488,6 +513,7 @@
       me.points = Math.max(0, me.points + delta);
       me.claimed = true;
       me.log = `Today (${getTodayET()}): "${text}" (${sign}${delta} pts)`;
+      me.updatedAt = Date.now();
 
       localStorage.setItem(DAILY_KEY, getTodayET());
 
@@ -506,23 +532,33 @@
       await pushProfileUpdate();
     }
 
-    async function syncBoard() {
+    async function syncBoard(showIndicator = false) {
+      if (showIndicator) setStatus("syncing", "Syncing across devices...");
       try {
-        const res = await fetch(STORE_URL + "?t=" + Date.now());
+        const res = await fetch(STORE_URL + "?nocache=" + Date.now());
         if (res.ok) {
-          const savedList = await res.json();
-          if (Array.isArray(savedList)) {
+          const text = await res.text();
+          if (text && text.trim().startsWith("[")) {
+            const savedList = JSON.parse(text);
             savedList.forEach(data => {
               const c = contenders.find(item => item.id === data.id);
-              if (c) {
+              if (c && (data.updatedAt || 0) >= (c.updatedAt || 0)) {
                 if (typeof data.points === "number") c.points = data.points;
                 if (typeof data.claimed === "boolean") c.claimed = data.claimed;
                 if (typeof data.log === "string") c.log = data.log;
+                if (typeof data.updatedAt === "number") c.updatedAt = data.updatedAt;
               }
             });
           }
+          setStatus("", "Live Synced Across Devices");
+        } else if (res.status === 404) {
+          setStatus("", "Fresh Board Ready (1,000 pts)");
+        } else {
+          setStatus("error", "Cloud unreachable (HTTP " + res.status + ")");
         }
-      } catch (e) {}
+      } catch (e) {
+        setStatus("error", "Offline • Check internet connection");
+      }
 
       if (myProfileId) {
         const me = contenders.find(c => c.id === myProfileId);
@@ -545,8 +581,9 @@
       document.getElementById("leaderboard").innerHTML = list.map((c, idx) => {
         const champ = c.rank === 1;
         const isMe = myProfileId === c.id;
+        const delay = firstLoad ? `${idx * 0.06}s` : "0s";
         return `
-          <article class="card ${champ ? "champion" : ""}" style="--accent:${c.accent}; animation-delay:${idx * 0.06}s">
+          <article class="card ${champ ? "champion" : ""}" style="--accent:${c.accent}; animation-delay:${delay}">
             ${champ ? `<div class="champion-pill">Zest Champion</div>` : ""}
             <div class="rank">${c.rank}</div>
             <div class="avatar">${c.avatar}</div>
@@ -561,6 +598,7 @@
             </div>
           </article>`;
       }).join("");
+      firstLoad = false;
     }
 
     document.getElementById("searchInput").addEventListener("input", renderLeaderboard);
@@ -577,7 +615,8 @@
     setInterval(updateETCountdown, 30000);
     renderActionPanel();
     renderLeaderboard();
-    syncBoard();
+    syncBoard(true);
+    setInterval(() => syncBoard(false), 6000);
   </script>
 </body>
 </html>
