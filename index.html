@@ -257,9 +257,9 @@
   </main>
 
   <script>
-    const ROOM_ID = "zestyness-7devices-et-v1";
-    const FEED_URL = "https://" + ["ntfy", "sh"].join(".") + "/" + ROOM_ID;
-
+       const BUCKET_ID = "8g7H9kL2pQ4wX9zR1mN5vB"; // Any random 22-char string
+    const STORE_URL = "https://" + ["kvdb", "io"].join(".") + "/" + BUCKET_ID + "/board";
+    
     const CLAIM_KEY = "zest_claimed_profile_v1";
     const DAILY_KEY = "zest_daily_date_et_v1";
 
@@ -441,16 +441,19 @@
       }
     }
 
-    async function pushProfileUpdate(profile) {
+       async function pushProfileUpdate() {
+      const payload = contenders.map(c => ({
+        id: c.id,
+        points: c.points,
+        claimed: c.claimed,
+        log: c.log
+      }));
+
       try {
-        await fetch(FEED_URL, {
+        await fetch(STORE_URL, {
           method: "POST",
-          body: JSON.stringify({
-            id: profile.id,
-            points: profile.points,
-            claimed: profile.claimed,
-            log: profile.log
-          })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
         });
       } catch (e) {}
     }
@@ -467,7 +470,7 @@
       launchConfetti();
       renderActionPanel();
       renderLeaderboard();
-      await pushProfileUpdate(target);
+      await pushProfileUpdate();
     }
 
     async function submitDailyDeed() {
@@ -500,28 +503,24 @@
       }
 
       renderLeaderboard();
-      await pushProfileUpdate(me);
+      await pushProfileUpdate();
     }
 
     async function syncBoard() {
       try {
-        const res = await fetch(`${FEED_URL}/json?poll=1&since=30d`);
+        const res = await fetch(STORE_URL + "?t=" + Date.now());
         if (res.ok) {
-          const raw = await res.text();
-          raw.trim().split("\n").filter(Boolean).forEach(line => {
-            try {
-              const evt = JSON.parse(line);
-              if (evt.message) {
-                const data = JSON.parse(evt.message);
-                const c = contenders.find(item => item.id === data.id);
-                if (c) {
-                  if (typeof data.points === "number") c.points = data.points;
-                  if (typeof data.claimed === "boolean") c.claimed = data.claimed;
-                  if (typeof data.log === "string") c.log = data.log;
-                }
+          const savedList = await res.json();
+          if (Array.isArray(savedList)) {
+            savedList.forEach(data => {
+              const c = contenders.find(item => item.id === data.id);
+              if (c) {
+                if (typeof data.points === "number") c.points = data.points;
+                if (typeof data.claimed === "boolean") c.claimed = data.claimed;
+                if (typeof data.log === "string") c.log = data.log;
               }
-            } catch (e) {}
-          });
+            });
+          }
         }
       } catch (e) {}
 
